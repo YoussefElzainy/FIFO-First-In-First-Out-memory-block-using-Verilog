@@ -1,65 +1,79 @@
-module FIFO_tb ();
-    reg [15:0] din_a;
-    reg wen_a;
-    reg ren_b;
-    reg clk_a;
-    reg clk_b;
-    reg rst;
-    wire [15:0] dout_b;
-    wire full;
-    wire empty;
+`timescale 1ns/1ps
 
-    FIFO dut (
-        .din_a(din_a),
-        .wen_a(wen_a),
-        .ren_b(ren_b),
-        .clk_a(clk_a),
-        .clk_b(clk_b),
-        .rst(rst),
-        .dout_b(dout_b),
-        .full(full),
-        .empty(empty)
-    );
+module FIFO_tb;
+parameter DEPTH = 32;
+parameter WIDTH = 8;
 
-    initial begin
-        clk_a = 0;
-        forever begin
-            #1 clk_a = ~clk_a;
-        end
+reg clk, rst_n, wr_en, r_en;
+reg [WIDTH - 1 : 0] data_in;
+wire empty, full;
+wire [WIDTH - 1 : 0] data_out;
+
+
+sync_fifo #(
+    .WIDTH(WIDTH),
+    .DEPTH(DEPTH)
+) dut (
+    .clk(clk),
+    .rst_n(rst_n),
+    .wr_en(wr_en),
+    .r_en(r_en),
+    .data_in(data_in),
+    .empty(empty),
+    .full(full),
+    .data_out(data_out)
+);
+
+initial begin
+    clk = 0;
+    forever begin
+        #5 clk = ~clk;
+    end
+end
+
+initial begin
+    rst_n = 0;
+    wr_en = 0;
+    r_en = 0;
+    data_in = 0;
+
+    #20 rst_n = 1;
+
+    repeat (DEPTH) begin
+        @(posedge clk);
+        wr_en = 1;
+        data_in = $random;
+    end
+    @(posedge clk);
+    wr_en = 0;
+
+    repeat (DEPTH) begin
+        @(posedge clk);
+        r_en = 1;
     end
 
+    @(posedge clk);
+    r_en = 0;
 
-    initial begin
-        clk_b = 0;
-        forever begin
-            #3 clk_b = ~clk_b;
-        end
+    repeat (15) begin
+        @(posedge clk);
+        wr_en = 1;
+        data_in = $random;
+        r_en = 1;
     end
 
-    initial begin
-        rst = 1;
-        wen_a = 0;
-        ren_b = 0;
-        din_a = 0;
+    @(posedge clk);
+    wr_en = 0;
+    r_en = 0;
 
-        @ (negedge clk_b);
-        rst = 0; 
+    #50 $finish;
 
-         repeat (10) begin
-            @(negedge clk_a);
-            din_a = $random;
-            wen_a = 1;
-        end
-        @(negedge clk_a) wen_a = 0;
+    
+end
 
-        @(negedge clk_b);
-
-        repeat (10) begin
-            @(negedge clk_b);
-            ren_b = 1;
-        end
-        @(negedge clk_b);
-        $stop;
+initial begin
+        $monitor("Time=%0t | wr_en=%b r_en=%b data_in=%h data_out=%h full=%b empty=%b cnt=%d",
+                 $time, wr_en, r_en, data_in, data_out, full, empty, dut.cnt);
     end
     
 endmodule
