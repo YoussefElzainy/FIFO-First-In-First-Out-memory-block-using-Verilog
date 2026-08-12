@@ -1,49 +1,46 @@
-module FIFO #(
-    parameter fifo_width = 16,
-    parameter fifo_depth = 512
+module sync_fifo #(
+    parameter WIDTH = 8,
+    parameter DEPTH = 32
 ) (
-    input [fifo_width - 1 : 0] din_a, // data input
-    input wen_a, // write enable
-    input ren_b, // read enable
-    input clk_a, // clk signal for port a
-    input clk_b, // clk signal for port b
-    input rst,
-    output reg [fifo_width - 1 : 0] dout_b, // data output
-    output reg full, // full flag
-    output reg empty// empty flag
+    input clk, rst_n,
+    input wr_en, r_en,
+    input [WIDTH - 1 : 0] data_in,
+    output empty, full,
+    output reg [WIDTH - 1 : 0] data_out
 );
-    reg [fifo_width - 1 : 0] fifo_mem [ 0: fifo_depth - 1];
-    reg [8:0] rd_ptr, wr_ptr;
-    
-    always @(posedge clk_a or posedge rst) begin
-        if (rst) begin
-            wr_ptr <= 0;
-            full <= 0;
-        end
-         else if (wen_a && !full) begin
-            fifo_mem[wr_ptr] <= din_a;
-            wr_ptr <= wr_ptr + 1;
-            empty <= 0;
 
-            if (wr_ptr + 1 == fifo_depth)
-                full <= 1;
-             
-        end
-        end
-    
+    reg [$clog2(DEPTH) - 1 : 0] w_ptr, r_ptr; // $clog2 is ceiling of log base 2 
+    reg [$clog2(DEPTH + 1) - 1 : 0] cnt;
+    reg [WIDTH - 1 : 0] mem [0 : DEPTH - 1];
 
-    always @(posedge clk_b or posedge rst) begin
-        if (rst) begin
-           rd_ptr <= 0;
-           dout_b <= 0;
-           empty <= 1;
-        end
-         else if (ren_b && !empty) begin
-            dout_b <= fifo_mem[rd_ptr];
-            rd_ptr <= rd_ptr + 1;
-            full <= 0; 
-            if (rd_ptr + 1 == wr_ptr)
-                empty <= 1;
+    assign empty = (cnt == 0);
+    assign full = (cnt == DEPTH);
+    
+    always @(posedge clk) begin
+        if(!rst_n) begin
+            w_ptr <= 0;
+            r_ptr <= 0;
+            data_out <= 0;
+            cnt <= 0;
+        end else begin
+            if (wr_en && !full) begin
+                mem [w_ptr] <= data_in;
+                w_ptr <= w_ptr + 1;
+            end 
+            if (r_en && !empty) begin
+                data_out <= mem[r_ptr];
+                r_ptr <= r_ptr + 1;
+            end
+
+            case ({wr_en && !full , r_en && !empty})
+                2'b10: begin
+                    cnt <= cnt + 1;
+                end 
+                2'b01: begin
+                    cnt <= cnt - 1;
+                end
+                default: cnt <= cnt;
+            endcase
         end
     end
 endmodule
