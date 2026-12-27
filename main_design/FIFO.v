@@ -25,11 +25,11 @@ module sync_fifo #(
         end else begin
             if (wr_en && !full) begin
                 mem [w_ptr] <= data_in;
-                w_ptr <= w_ptr + 1;
+                w_ptr <= (w_ptr == DEPTH - 1) ? 0 : w_ptr + 1;
             end 
             if (r_en && !empty) begin
                 data_out <= mem[r_ptr];
-                r_ptr <= r_ptr + 1;
+                r_ptr <= (r_ptr == DEPTH - 1) ? 0 : r_ptr + 1;
             end
 
             case ({wr_en && !full , r_en && !empty})
