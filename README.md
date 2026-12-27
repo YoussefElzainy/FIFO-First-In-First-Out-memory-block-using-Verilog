@@ -2,6 +2,10 @@
 
 A single-clock FIFO in Verilog HDL with full and empty flags.
 
+## Overview Diagram
+
+![Synchronous FIFO overview diagram](docs/overview.png)
+
 ## Parameters
 
 | Parameter | Default | Description |
